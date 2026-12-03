@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ladder Letters — climb from word to word</title>
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--tile:#334155;--tile2:#475569;--good:#22c55e;--warn:#f59e0b;--bad:#ef4444;--text:#f1f5f9;--muted:#94a3b8}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);display:flex;justify-content:center}
+  .wrap{max-width:480px;width:100%;padding:16px}
+  h1{font-size:26px;margin:8px 0 2px;text-align:center} .sub{text-align:center;color:var(--muted);font-size:14px;margin-bottom:14px}
+  .goal{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+  .goal b{font-size:20px;letter-spacing:2px} .goal span{color:var(--muted);font-size:13px}
+  .bar{height:8px;background:var(--tile);border-radius:99px;overflow:hidden;margin-bottom:14px} .bar i{display:block;height:100%;background:var(--good);width:0%;transition:width .3s}
+  .ladder{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+  .row{display:flex;gap:8px;justify-content:center}
+  .tile{width:56px;height:56px;border-radius:12px;background:var(--tile);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;letter-spacing:1px}
+  .row.cur .tile{background:var(--tile2);outline:2px solid var(--warn)}
+  .row.done .tile{background:#14532d}
+  .tile.pop{animation:pop .25s} @keyframes pop{50%{transform:scale(1.15)}}
+  .shake{animation:shake .3s} @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  .msg{min-height:22px;text-align:center;font-size:15px;margin-bottom:10px} .msg.bad{color:var(--bad)} .msg.good{color:var(--good)}
+  .stats{display:flex;justify-content:space-around;color:var(--muted);font-size:13px;margin-bottom:12px} .stats b{color:var(--text);font-size:16px}
+  .kb{display:flex;flex-direction:column;gap:6px;align-items:center}
+  .krow{display:flex;gap:5px} .key{min-width:32px;height:44px;padding:0 6px;border:0;border-radius:8px;background:var(--tile);color:var(--text);font-weight:600;cursor:pointer}
+  .key:active{background:var(--tile2)} .key.wide{min-width:56px}
+  .btns{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+  button.act{background:var(--card);color:var(--text);border:1px solid var(--tile2);border-radius:10px;padding:9px 14px;cursor:pointer;font-size:14px}
+  button.act:hover{background:var(--tile)}
+  .how{background:var(--card);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--muted);margin-top:14px;line-height:1.55}
+  .how b{color:var(--text)}
+  .win{background:#14532d;border-radius:14px;padding:16px;text-align:center;margin-bottom:14px;display:none}
+  .win h2{margin:0 0 6px} .win p{margin:4px 0;color:#bbf7d0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🪜 Ladder Letters</h1>
+  <div class="sub">Change <b>one letter</b> at a time. Climb to the target word.</div>
+  <div class="goal"><div><span>START</span><br><b id="startW">----</b></div><div style="font-size:22px">➜</div><div style="text-align:right"><span>TARGET</span><br><b id="targetW">----</b></div></div>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="win" id="winBox"><h2>🎉 You reached the target!</h2><p id="winStats"></p><p id="winShare"></p></div>
+  <div class="ladder" id="ladder"></div>
+  <div class="msg" id="msg">Type a word that differs by exactly one letter.</div>
+  <div class="stats"><div>Steps<br><b id="stSteps">0</b></div><div>Par<br><b id="stPar">-</b></div><div>Time<br><b id="stTime">0:00</b></div><div>Streak<br><b id="stStreak">0</b></div></div>
+  <div class="kb" id="kb"></div>
+  <div class="btns">
+    <button class="act" id="btnHint">💡 Hint</button>
+    <button class="act" id="btnUndo">↩ Undo</button>
+    <button class="act" id="btnDaily">📅 Daily</button>
+    <button class="act" id="btnRandom">🎲 New puzzle</button>
+  </div>
+  <div class="how"><b>How to play:</b> each step, change exactly <b>one letter</b> of the current word to make a new real word. Reach the target in as few steps as you can — par is the shortest possible climb. One Daily puzzle per day builds your streak. Hints cost +1 step. Example: COLD → CORD → CARD → WARD → WARM.</div>
+</div>
+<script>
+"use strict";
+const WORDS = ["ABLE", "ACID", "AGED", "ALSO", "AREA", "ARMY", "ATOM", "AUNT", "AUTO", "AWAY", "BABY", "BACK", "BAKE", "BALD", "BALL", "BAND", "BANK", "BARE", "BARK", "BARN", "BASE", "BATH", "BEAD", "BEAM", "BEAN", "BEAR", "BEAT", "BEEF", "BELL", "BELT", "BEND", "BENT", "BEST", "BILL", "BIRD", "BITE", "BLOW", "BLUE", "BOAT", "BOLD", "BOLT", "BONE", "BOOK", "BOOT", "BORE", "BORN", "BOSS", "BOWL", "BULK", "BULL", "BURN", "BUSH", "BUSY", "CAFE", "CAGE", "CAKE", "CALM", "CAMP", "CANE", "CAPE", "CARD", "CARE", "CART", "CASE", "CASH", "CAST", "CAVE", "CELL", "CENT", "CHAP", "CHAT", "CHEF", "CHEW", "CHIP", "CHOP", "CITY", "CLAM", "CLAN", "CLAP", "CLAW", "CLAY", "CLIP", "CLUB", "CLUE", "COAL", "COAT", "CODE", "COIL", "COIN", "COLD", "COLT", "COMB", "COME", "COOK", "COOL", "COPE", "CORD", "CORE", "CORK", "CORN", "COST", "COZY", "CRAB", "CREW", "CROP", "CROW", "CUBE", "CURE", "CURL", "CUTE", "DAMP", "DARE", "DARK", "DARN", "DART", "DASH", "DATA", "DATE", "DAWN", "DAYS", "DEAD", "DEAF", "DEAL", "DEAN", "DEAR", "DEBT", "DECK", "DEED", "DEEP", "DEER", "DENY", "DESK", "DIAL", "DICE", "DIED", "DIET", "DIME", "DINE", "DING", "DIRT", "DISH", "DISK", "DIVE", "DOCK", "DOLL", "DOME", "DONE", "DOOR", "DOSE", "DOWN", "DRAG", "DRAW", "DRIP", "DROP", "DRUM", "DUAL", "DUCK", "DUDE", "DULL", "DUMP", "DUST", "DUTY", "EACH", "EARL", "EARN", "EASE", "EAST", "EASY", "ECHO", "EDGE", "EDIT", "EMIT", "EPIC", "EVEN", "EVER", "EVIL", "EXAM", "EXIT", "FACE", "FACT", "FADE", "FAIL", "FAIR", "FAKE", "FALL", "FAME", "FARE", "FARM", "FAST", "FATE", "FEAR", "FEAT", "FEED", "FEEL", "FEET", "FELL", "FELT", "FERN", "FILE", "FILL", "FILM", "FIND", "FINE", "FIRE", "FIRM", "FISH", "FIST", "FITS", "FIVE", "FLAG", "FLAT", "FLAW", "FLEE", "FLIP", "FLOW", "FOAM", "FOIL", "FOLD", "FOLK", "FOND", "FONT", "FOOD", "FOOL", "FOOT", "FORD", "FORK", "FORM", "FORT", "FOUL", "FOUR", "FREE", "FROG", "FROM", "FUEL", "FULL", "FUND", "FUSS", "GAIN", "GALA", "GAME", "GATE", "GAZE", "GEAR", "GIFT", "GIRL", "GIVE", "GLAD", "GLOW", "GLUE", "GOAT", "GOES", "GOLD", "GOLF", "GONE", "GOOD", "GRAB", "GRAM", "GRAY", "GRID", "GRIN", "GRIP", "GRIT", "GROW", "GULF", "GUST", "HAIL", "HAIR", "HALF", "HALL", "HALO", "HALT", "HAND", "HANG", "HARD", "HARM", "HARP", "HASH", "HATE", "HAUL", "HAVE", "HAWK", "HAZE", "HEAD", "HEAL", "HEAP", "HEAR", "HEAT", "HEEL", "HELD", "HELL", "HELP", "HERB", "HERD", "HERO", "HIDE", "HIGH", "HILL", "HINT", "HIPS", "HIRE", "HISS", "HIVE", "HOLD", "HOLE", "HOLY", "HOME", "HONE", "HOOD", "HOOF", "HOOK", "HOPE", "HORN", "HOSE", "HOST", "HOUR", "HOWL", "HUGE", "HULL", "HUNT", "HURT", "HUSH", "ICON", "IDEA", "IDLE", "INCH", "IRIS", "IRON", "ITEM", "JAZZ", "JEST", "JOIN", "JOKE", "JOLT", "JUMP", "JUNK", "JUST", "KEEN", "KEEP", "KEPT", "KICK", "KIND", "KING", "KISS", "KITE", "KNEE", "KNEW", "KNIT", "KNOT", "KNOW", "LACE", "LACK", "LADY", "LAKE", "LAMB", "LAMP", "LAND", "LANE", "LAST", "LATE", "LAVA", "LAWN", "LAZY", "LEAD", "LEAF", "LEAN", "LEAP", "LEND", "LENS", "LENT", "LESS", "LIAR", "LICK", "LIFE", "LIFT", "LIKE", "LIMB", "LIME", "LINE", "LINK", "LION", "LIPS", "LIST", "LIVE", "LOAD", "LOAF", "LOAN", "LOCK", "LOFT", "LOGO", "LONE", "LONG", "LOOK", "LOOM", "LOOP", "LORD", "LORE", "LOSE", "LOSS", "LOST", "LOUD", "LOVE", "LUCK", "LUMP", "LUNG", "LURE", "LUSH", "LYNX", "MADE", "MAID", "MAIL", "MAIN", "MAKE", "MALE", "MALL", "MALT", "MANE", "MANY", "MAPS", "MARE", "MARK", "MARS", "MASH", "MASK", "MASS", "MATE", "MATH", "MAZE", "MEAL", "MEAN", "MEAT", "MEEK", "MEET", "MELT", "MEMO", "MEND", "MENU", "MERE", "MESH", "MESS", "MICE", "MILD", "MILE", "MILK", "MILL", "MIND", "MINE", "MINT", "MIRE", "MISS", "MIST", "MITE", "MOAN", "MOCK", "MODE", "MOLD", "MOLE", "MOLT", "MONK", "MOOD", "MOON", "MOOR", "MOSS", "MOST", "MOTH", "MOVE", "MUCH", "MULE", "MUSE", "MUSH", "MUST", "MUTE", "MYTH", "NAIL", "NAME", "NAVY", "NEAR", "NEAT", "NECK", "NEED", "NEST", "NEWS", "NEXT", "NICE", "NICK", "NINE", "NODE", "NONE", "NOON", "NORM", "NOSE", "NOTE", "NOUN", "OBEY", "ODDS", "ODOR", "OGLE", "OILS", "OKAY", "OMEN", "OMIT", "ONCE", "ONLY", "ONTO", "OPEN", "ORAL", "ORCA", "OVEN", "OVER", "OWLS", "PACE", "PACK", "PACT", "PAGE", "PAID", "PAIL", "PAIN", "PAIR", "PALE", "PALM", "PANE", "PANT", "PARK", "PART", "PASS", "PAST", "PATH", "PAVE", "PAWN", "PEAK", "PEAR", "PEEL", "PEER", "PELT", "PENS", "PEST", "PETS", "PICK", "PIER", "PIES", "PIGS", "PILE", "PILL", "PINE", "PING", "PINK", "PINS", "PIPE", "PITS", "PITY", "PLAN", "PLAY", "PLEA", "PLOT", "PLOW", "PLUG", "PLUM", "PLUS", "POEM", "POET", "POKE", "POLE", "POLL", "POND", "PONY", "POOL", "POOR", "PORE", "PORK", "PORT", "POSE", "POST", "POTS", "POUR", "PRAY", "PREP", "PREY", "PRIM", "PROD", "PROP", "PULL", "PULP", "PURE", "PUSH", "PUTT", "QUIP", "QUIT", "QUIZ", "RACE", "RACK", "RAFT", "RAGE", "RAID", "RAIL", "RAIN", "RAKE", "RAMP", "RANK", "RANT", "RARE", "RASH", "RATE", "RAVE", "RAYS", "READ", "REAL", "REAP", "REAR", "REED", "REEF", "REEL", "REIN", "RELY", "RENT", "REST", "RICE", "RICH", "RIDE", "RIFT", "RIGS", "RIMS", "RIND", "RING", "RIOT", "RIPE", "RISE", "RISK", "ROAD", "ROAM", "ROAR", "ROBE", "ROCK", "RODE", "ROLE", "ROLL", "ROOF", "ROOK", "ROOM", "ROOT", "ROPE", "ROSE", "ROSY", "ROTE", "RUIN", "RULE", "RUNG", "RUNS", "RUSH", "RUST", "RUTH", "SACK", "SAFE", "SAGE", "SAID", "SAIL", "SAKE", "SALE", "SALT", "SAME", "SAND", "SANE", "SANG", "SANK", "SASH", "SAVE", "SCAN", "SCAR", "SEAL", "SEAM", "SEAT", "SEED", "SEEK", "SEEM", "SEEN", "SEEP", "SELF", "SELL", "SEND", "SENT", "SETS", "SEWN", "SHED", "SHIN", "SHIP", "SHOP", "SHOT", "SHOW", "SHUT", "SICK", "SIDE", "SIGH", "SIGN", "SILK", "SILL", "SING", "SINK", "SINS", "SIPS", "SITE", "SITS", "SIZE", "SKEW", "SKID", "SKIM", "SKIN", "SKIP", "SLAB", "SLAM", "SLAP", "SLED", "SLID", "SLIM", "SLIP", "SLOT", "SLOW", "SLUG", "SMUG", "SNAP", "SNOW", "SOAK", "SOAP", "SOAR", "SOCK", "SODA", "SOFA", "SOFT", "SOIL", "SOLD", "SOLE", "SOME", "SONG", "SOON", "SORE", "SORT", "SOUL", "SOUP", "SOUR", "SPAN", "SPAR", "SPIN", "SPOT", "STAR", "STAY", "STEM", "STEP", "STEW", "STIR", "STOP", "STUB", "STUD", "STUN", "SUCH", "SUIT", "SUNG", "SUNK", "SURE", "SURF", "SWAB", "SWAN", "SWAP", "SWAY", "SWIM", "TAIL", "TAKE", "TALE", "TALK", "TALL", "TAME", "TANK", "TAPE", "TASK", "TAXI", "TEAM", "TEAR", "TECH", "TEEN", "TELL", "TEND", "TENT", "TERM", "TEST", "TEXT", "THAN", "THAT", "THAW", "THEM", "THEN", "THEY", "THIN", "THIS", "TICK", "TIDE", "TIDY", "TIED", "TIER", "TILE", "TILL", "TILT", "TIME", "TINT", "TINY", "TIRE", "TOAD", "TOIL", "TOLD", "TOLL", "TOMB", "TONE", "TOOL", "TOOT", "TORE", "TORN", "TOSS", "TOUR", "TOWN", "TRAP", "TRAY", "TREE", "TREK", "TRIM", "TRIO", "TRIP", "TROT", "TRUE", "TUBE", "TUCK", "TUFT", "TUNE", "TURF", "TURN", "TUSK", "TWIN", "TYPE", "UGLY", "UNDO", "UNIT", "UPON", "URGE", "USED", "USER", "VAIN", "VALE", "VAMP", "VARY", "VASE", "VAST", "VEIN", "VENT", "VERB", "VERY", "VEST", "VETO", "VIAL", "VICE", "VIEW", "VINE", "VISA", "VOID", "VOLT", "VOTE", "WADE", "WAGE", "WAKE", "WALK", "WALL", "WAND", "WANT", "WARD", "WARM", "WARN", "WARP", "WARS", "WART", "WASH", "WASP", "WAVE", "WEAK", "WEAR", "WEBS", "WEED", "WEEK", "WEEP", "WELD", "WELL", "WENT", "WERE", "WEST", "WHAT", "WHEN", "WHIP", "WIDE", "WIFE", "WILD", "WILL", "WIND", "WINE", "WING", "WINK", "WIPE", "WIRE", "WISE", "WISH", "WISP", "WITH", "WOLF", "WOOD", "WOOL", "WORD", "WORE", "WORK", "WORM", "WORN", "WRAP", "WRIT", "YARD", "YARN", "YEAR", "YELL", "YOGA", "YOKE", "YOLK", "YOUR", "ZERO", "ZINC", "ZONE", "ZOOM"];
+const WORDSET = new Set(WORDS);
+const PUZZLES = [{"start": "COLD", "target": "WARM", "par": 4, "path": ["COLD", "CORD", "WORD", "WARD", "WARM"]}, {"start": "HEAD", "target": "TAIL", "par": 5, "path": ["HEAD", "HELD", "HELL", "TELL", "TALL", "TAIL"]}, {"start": "LOVE", "target": "HATE", "par": 4, "path": ["LOVE", "LIVE", "HIVE", "HAVE", "HATE"]}, {"start": "HAND", "target": "FOOT", "par": 6, "path": ["HAND", "BAND", "BALD", "BOLD", "FOLD", "FOOD", "FOOT"]}, {"start": "RAIN", "target": "SNOW", "par": 8, "path": ["RAIN", "RAID", "SAID", "SKID", "SKIP", "SHIP", "SHOP", "SHOW", "SNOW"]}, {"start": "BOOK", "target": "WORM", "par": 4, "path": ["BOOK", "COOK", "CORK", "WORK", "WORM"]}, {"start": "MILK", "target": "CAKE", "par": 4, "path": ["MILK", "MILE", "MALE", "MAKE", "CAKE"]}, {"start": "MOON", "target": "STAR", "par": 6, "path": ["MOON", "MOOR", "POOR", "POUR", "SOUR", "SOAR", "STAR"]}, {"start": "LEAD", "target": "GOLD", "par": 4, "path": ["LEAD", "HEAD", "HELD", "HOLD", "GOLD"]}, {"start": "WALK", "target": "RUNS", "par": 7, "path": ["WALK", "TALK", "TANK", "SANK", "SUNK", "SUNG", "RUNG", "RUNS"]}];
+function diffCount(a,b){let d=0;for(let i=0;i<4;i++)if(a[i]!==b[i])d++;return d;}
+function validateMove(cur,next){
+  if(!/^[A-Z]{4}$/.test(next)) return {ok:false,why:"Enter a 4-letter word."};
+  if(next===cur) return {ok:false,why:"That is the same word — change one letter."};
+  if(diffCount(cur,next)!==1) return {ok:false,why:"Change exactly one letter."};
+  if(!WORDSET.has(next)) return {ok:false,why:"Not in the word list — try another word."};
+  return {ok:true};
+}
+function bfsPath(a,b){
+  const prev=new Map([[a,null]]); const q=[a];
+  while(q.length){const x=q.shift(); if(x===b){const p=[];let c=x;while(c!==null){p.push(c);c=prev.get(c);}return p.reverse();}
+    for(let i=0;i<4;i++)for(const ch of "ABCDEFGHIJKLMNOPQRSTUVWXYZ"){if(ch===x[i])continue;const n=x.slice(0,i)+ch+x.slice(i+1);if(WORDSET.has(n)&&!prev.has(n)){prev.set(n,x);q.push(n);}}}
+  return null;
+}
+let puzzle=null, chain=[], input="", steps=0, hints=0, t0=0, timer=null, finished=false, mode="daily";
+const $=id=>document.getElementById(id);
+function todayKey(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+function dailyPuzzle(){let h=0;const k=todayKey();for(const c of k)h=(h*31+c.charCodeAt(0))>>>0;return PUZZLES[h%PUZZLES.length];}
+function loadStreak(){try{return JSON.parse(localStorage.getItem("ladderStreak")||'{"n":0,"last":""}');}catch(e){return{n:0,last:""};}}
+function bumpStreak(){const s=loadStreak();const t=todayKey();if(s.last===t)return s;const y=new Date(Date.now()-864e5);const yk=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();s.n=(s.last===yk)?s.n+1:1;s.last=t;try{localStorage.setItem("ladderStreak",JSON.stringify(s));}catch(e){}return s;}
+function fmt(s){return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+function render(popLast){
+  $("startW").textContent=puzzle.start; $("targetW").textContent=puzzle.target;
+  $("stPar").textContent=puzzle.par; $("stSteps").textContent=steps;
+  $("stStreak").textContent=loadStreak().n;
+  const match=4-diffCount(chain[chain.length-1],puzzle.target);
+  $("prog").style.width=(match/4*100)+"%";
+  const L=$("ladder"); L.innerHTML="";
+  chain.forEach((w,idx)=>{
+    const r=document.createElement("div"); r.className="row"+(idx===chain.length-1&&!finished?" cur":" done");
+    for(let i=0;i<4;i++){const t=document.createElement("div");t.className="tile"+(popLast&&idx===chain.length-1?" pop":"");t.textContent=w[i];r.appendChild(t);}
+    L.appendChild(r);
+  });
+  if(!finished){
+    const r=document.createElement("div"); r.className="row cur";
+    for(let i=0;i<4;i++){const t=document.createElement("div");t.className="tile";t.textContent=input[i]||"·";r.appendChild(t);}
+    L.appendChild(r);
+  }
+}
+function say(t,cls){const m=$("msg");m.textContent=t;m.className="msg "+(cls||"");}
+function start(p,m){
+  puzzle=p; mode=m; chain=[p.start]; input=""; steps=0; hints=0; finished=false;
+  $("winBox").style.display="none"; t0=Date.now();
+  clearInterval(timer); timer=setInterval(()=>{if(!finished)$("stTime").textContent=fmt(Math.floor((Date.now()-t0)/1000));},500);
+  $("stTime").textContent="0:00";
+  say(m==="daily"?"Daily puzzle: climb "+p.start+" ➜ "+p.target:"New puzzle: climb "+p.start+" ➜ "+p.target);
+  render(false);
+}
+function submit(){
+  if(finished)return;
+  const cur=chain[chain.length-1]; const v=validateMove(cur,input);
+  if(!v.ok){say(v.why,"bad");const L=$("ladder");L.classList.remove("shake");void L.offsetWidth;L.classList.add("shake");return;}
+  chain.push(input); steps++; input="";
+  if(chain[chain.length-1]===puzzle.target){
+    finished=true; clearInterval(timer);
+    const secs=Math.floor((Date.now()-t0)/1000);
+    const score=Math.max(10,100-(steps-puzzle.par)*10-hints*5-Math.floor(secs/15));
+    let streakTxt="";
+    if(mode==="daily"){const s=bumpStreak();streakTxt=" Daily streak: "+s.n+" 🔥";}
+    $("winStats").textContent="Steps "+steps+" (par "+puzzle.par+") · Time "+fmt(secs)+" · Score "+score+streakTxt;
+    $("winShare").textContent="🪜 Ladder Letters "+puzzle.start+"➜"+puzzle.target+" in "+steps+" steps ("+fmt(secs)+")";
+    $("winBox").style.display="block"; say("Solved! Copy your result and challenge a friend.","good");
+  } else {
+    const left=diffCount(chain[chain.length-1],puzzle.target);
+    say(left===1?"One letter away from the target!":"Nice step — keep climbing.","good");
+  }
+  render(true);
+}
+function press(k){
+  if(finished)return;
+  if(k==="ENTER"){submit();return;}
+  if(k==="DEL"){input=input.slice(0,-1);render(false);return;}
+  if(/^[A-Z]$/.test(k)&&input.length<4){input+=k;render(false);}
+}
+const ROWS=["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"];
+ROWS.forEach((row,ri)=>{
+  const r=document.createElement("div"); r.className="krow";
+  if(ri===2){const b=document.createElement("button");b.className="key wide";b.textContent="ENTER";b.onclick=()=>press("ENTER");r.appendChild(b);}
+  for(const ch of row){const b=document.createElement("button");b.className="key";b.textContent=ch;b.onclick=()=>press(ch);r.appendChild(b);}
+  if(ri===2){const b=document.createElement("button");b.className="key wide";b.textContent="⌫";b.onclick=()=>press("DEL");r.appendChild(b);}
+  $("kb").appendChild(r);
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Enter")press("ENTER");
+  else if(e.key==="Backspace")press("DEL");
+  else if(/^[a-zA-Z]$/.test(e.key))press(e.key.toUpperCase());
+});
+$("btnHint").onclick=()=>{
+  if(finished)return;
+  const cur=chain[chain.length-1]; const path=bfsPath(cur,puzzle.target);
+  if(!path||path.length<2){say("No hint available.","bad");return;}
+  const nxt=path[1]; let pos=0; for(let i=0;i<4;i++)if(cur[i]!==nxt[i])pos=i;
+  hints++; steps++;
+  say("Hint: change letter "+(pos+1)+" to "+nxt[pos]+" (+"+1+" step).","");
+  render(false);
+};
+$("btnUndo").onclick=()=>{if(finished||chain.length<2)return;chain.pop();steps=Math.max(0,steps-1);input="";say("Undone.","");render(false);};
+$("btnDaily").onclick=()=>start(dailyPuzzle(),"daily");
+$("btnRandom").onclick=()=>start(PUZZLES[Math.floor(Math.random()*PUZZLES.length)],"random");
+const demo=new URLSearchParams(location.search).get("demo");
+if(demo==="mid"){start(PUZZLES[0],"random");chain=[PUZZLES[0].start,PUZZLES[0].path[1],PUZZLES[0].path[2]];steps=2;input=PUZZLES[0].path[3].slice(0,3);say("Nice step — keep climbing.","good");render(true);}
+else if(demo==="win"){start(PUZZLES[0],"random");chain=PUZZLES[0].path.slice();steps=PUZZLES[0].par;finished=true;$("winStats").textContent="Steps "+steps+" (par "+PUZZLES[0].par+") · Time 0:42 · Score 97";$("winShare").textContent="🪜 Ladder Letters "+PUZZLES[0].start+"➜"+PUZZLES[0].target+" in "+steps+" steps (0:42)";$("winBox").style.display="block";say("Solved! Copy your result and challenge a friend.","good");render(true);}
+else start(dailyPuzzle(),"daily");
+</script>
+</body>
+</html>
